@@ -116,7 +116,8 @@
     #   nix eval nixpkgs#devenv.version --override-input nixpkgs ./flake.lock
     # When you remove this, also revert the `home.packages` line in
     # darwin-configurations/vesal-jason/default.nix back to `pkgs.devenv`,
-    # and drop the devenv cache from `nixConfig` below.
+    # drop the devenv cache from `nixConfig` below, and drop `moduleInputs`
+    # in `outputs`.
     #
     # nixpkgs deliberately does NOT follow ours. devenv builds a static,
     # unity-build fork of Nix, and following our nixpkgs means compiling it
@@ -138,6 +139,18 @@
   };
 
   outputs = inputs@{ self, nixpkgs, flake-parts, ... }:
+    let
+      # ez-configs types specialArgs and extraSpecialArgs as
+      # `attrsOf anything`. That merge forces every input to find its type,
+      # so every host fetched every input. devenv points at a checkout that
+      # exists only on vesal, which broke havoc. `anything` treats a set with
+      # an `outPath` as an opaque package without forcing it, so modules get
+      # this stand-in and the real input is fetched only when a host reads
+      # `inputs.devenv.packages` (only vesal-jason does).
+      moduleInputs = inputs // {
+        devenv = { inherit (inputs.devenv) outPath packages; };
+      };
+    in
     flake-parts.lib.mkFlake { inherit inputs; } {
       systems = [ "aarch64-darwin" "x86_64-linux" ];
 
@@ -147,7 +160,7 @@
 
       ezConfigs = {
         root = ./.;
-        globalArgs = { inherit inputs; flakeRoot = ./.; };
+        globalArgs = { inputs = moduleInputs; flakeRoot = ./.; };
 
         darwin.hosts = {
           havoc = {
