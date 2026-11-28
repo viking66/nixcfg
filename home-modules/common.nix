@@ -184,7 +184,6 @@ in
     ripgrep
     starship
     tree
-    tmux
     vscode-langservers-extracted
     wget
     zlib
