@@ -15,7 +15,7 @@
     disk = {
       nvme0 = {
         type = "disk";
-        device = "/dev/nvme0n1";
+        device = "/dev/disk/by-id/nvme-SAMSUNG_MZVLB1T0HALR-00000_S3W6NX0M505994";
         content = {
           type = "gpt";
           partitions = {
@@ -44,7 +44,7 @@
       };
       nvme1 = {
         type = "disk";
-        device = "/dev/nvme1n1";
+        device = "/dev/disk/by-id/nvme-SAMSUNG_MZVL21T0HCLR-00B00_S676NU0W117550";
         content = {
           type = "gpt";
           partitions = {
