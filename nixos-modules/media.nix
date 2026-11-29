@@ -169,10 +169,10 @@ in
   # During the same 2026-08-16 crashloop, /var/log/journal grew to 4 GB.
   # A healthy system doesn't need that much history on a 50 GB root FS,
   # and unbounded journal growth is its own slow leak. Cap it.
-  services.journald.extraConfig = ''
-    SystemMaxUse=1G
-    SystemKeepFree=1G
-  '';
+  services.journald.settings.Journal = {
+    SystemMaxUse = "1G";
+    SystemKeepFree = "1G";
+  };
 
   # ── Seerr — request/browse UI for Jellyfin ─────────────────────
   services.seerr = {
