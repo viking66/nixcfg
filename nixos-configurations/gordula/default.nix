@@ -165,6 +165,9 @@ in
   systemd.services.litestream.wants = [ "my-list.service" ];
   systemd.services.litestream.serviceConfig.User = lib.mkForce "my-list";
   systemd.services.litestream.serviceConfig.Group = lib.mkForce "my-list";
+  # Restart on a config change: the NixOS module does not, so a deployed
+  # change otherwise waits for the next restart.
+  systemd.services.litestream.restartTriggers = [ config.environment.etc."litestream.yml".source ];
 
   # SSH access — ed25519 key from havoc
   users.users.jason = {
