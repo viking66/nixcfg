@@ -73,7 +73,12 @@
   services.caddy = {
     enable = true;
     virtualHosts."mylist.gordula.com" = {
+      # Compress responses (zstd, else gzip): the first sync after sign-in
+      # is ~18 MB of JSON, ~4 MB compressed. Streamed responses (the import's
+      # NDJSON) still arrive line by line: Caddy leaves a response whose first
+      # flush is below its 512-byte minimum uncompressed.
       extraConfig = ''
+        encode zstd gzip
         reverse_proxy localhost:3000
       '';
     };
