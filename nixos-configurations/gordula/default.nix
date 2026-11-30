@@ -113,7 +113,24 @@ in
   services.litestream = {
     enable = true;
     environmentFile = config.sops.templates."litestream-env".path;
+    # Litestream 0.5 takes retention, snapshots and compaction at the top
+    # level (the per-replica retention keys of 0.3 are ignored). Its defaults
+    # list the bucket every 15 s (L0 cleanup) and compact every 30 s, about
+    # 6,000 B2 Class C calls a day against a free cap of 2,500: the cap was
+    # hit daily and B2 refused the cleanup for the rest of the day. Changes
+    # still upload within a second (sync-interval); only cleanup and merging
+    # run less often.
     settings = {
+      l0-retention-check-interval = "5m";
+      levels = [
+        { interval = "10m"; }
+        { interval = "1h"; }
+        { interval = "24h"; }
+      ];
+      snapshot = {
+        interval = "24h";
+        retention = "168h";
+      };
       dbs = [
         {
           path = "/var/lib/my-list/my-list.db";
@@ -121,9 +138,6 @@ in
             {
               url = "s3://my-list-backups/my-list.db";
               endpoint = "https://s3.eu-central-003.backblazeb2.com";
-              retention = "168h";
-              retention-check-interval = "1h";
-              snapshot-interval = "24h";
             }
           ];
         }
