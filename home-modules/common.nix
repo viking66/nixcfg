@@ -1,10 +1,7 @@
-{ config, pkgs, lib, inputs, flakeRoot, osConfig ? {}, ... }:
+{ config, pkgs, lib, inputs, flakeRoot, ... }:
 
 let
   isDarwin = pkgs.stdenv.hostPlatform.isDarwin;
-  nativeRexCx = isDarwin && (osConfig.networking.hostName or "") == "vesal-jason";
-  rexCandidate = "${config.home.homeDirectory}/.local/share/rex-missions/2026-11-23-01a1fbc4";
-  legacyCx = pkgs.writeScript "cx-legacy" (builtins.readFile (flakeRoot + "/bin/cx"));
 
   # Two of mcp-nixos's tests walk the real /nix/store, pick whichever file they
   # happen to find first, and assert the literal word "Error" is absent from the
@@ -231,53 +228,8 @@ in
     ".config/tmux/tmux.conf".source = flakeRoot + "/dotfiles/tmux.conf";
 
     "bin" = {
-      source =
-        if nativeRexCx then
-          lib.cleanSourceWith {
-            src = flakeRoot + "/bin";
-            filter = path: _type: baseNameOf path != "cx";
-          }
-        else
-          flakeRoot + "/bin";
+      source = flakeRoot + "/bin";
       recursive = true;
-      executable = true;
-    };
-    "bin/cx" = lib.mkIf nativeRexCx {
-      source = pkgs.writeShellScript "cx" ''
-        set -euo pipefail
-
-        if [[ ''${1-} == --legacy ]]; then
-          shift
-          exec ${lib.escapeShellArg (toString legacyCx)} "$@"
-        fi
-        # Rex server preview.23 stopped setting REX_SESSION. Find the session
-        # from REX_BLOCK instead.
-        session=''${REX_SESSION-}
-        if [[ -z $session && -n ''${REX_BLOCK-} ]]; then
-          session=$(rex whoami --json 2>/dev/null | ${pkgs.jq}/bin/jq -r '.session_id // empty') || session=
-        fi
-        if [[ $# -gt 0 || -z $session ]]; then
-          exec ${lib.escapeShellArg (toString legacyCx)} "$@"
-        fi
-        if [[ ! "$session" =~ ^session:[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$ ]]; then
-          echo "cx: expected a full Rex session ID. Use cx --legacy outside Rex." >&2
-          exit 1
-        fi
-
-        candidate=${lib.escapeShellArg rexCandidate}
-        if [[ ! -x "$candidate/runtime/bin/python" || ! -r "$candidate/scripts/native_missions.py" || ! -x "$candidate/bin/codex-draft" ]]; then
-          echo "cx: the tested Rex candidate is unavailable at $candidate. Use cx --legacy." >&2
-          exit 1
-        fi
-
-        # A controller lives in the Rex session that owns its native resources.
-        state="$HOME/.local/state/rex-missions/sessions/''${session#session:}/controller.sqlite3"
-        args=(open --cwd "$PWD" --session "$session" --db "$state" --draft-client "$candidate/bin/codex-draft")
-        if [[ -n ''${REX_SERVER-} ]]; then
-          args+=(--server "$REX_SERVER")
-        fi
-        exec "$candidate/runtime/bin/python" -I "$candidate/scripts/native_missions.py" "''${args[@]}"
-      '';
       executable = true;
     };
   };
