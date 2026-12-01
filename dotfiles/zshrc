@@ -1,6 +1,7 @@
 export PATH=/Users/jason/.local/bin:/Users/jason/bin:$PATH
 export EDITOR='hx'
 export SOPS_AGE_KEY_FILE=~/.config/sops/age/key.txt
+export OP_BIOMETRIC_UNLOCK_ENABLED=true
 
 CASE_SENSITIVE="true"
 setopt interactive_comments

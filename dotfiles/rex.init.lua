@@ -258,3 +258,15 @@ rex.bind("copy/l", "pane.copy_mode.search_again", { direction = "same" })
 rex.bind("copy/shift+l", "pane.copy_mode.search_again", { direction = "opposite" })
 rex.bind("copy/-", "pane.copy_mode.move", { to = "line_end" })
 rex.bind("copy/shift+-", "pane.copy_mode.move", { to = "line_start" })
+
+-- Bring back a `devenv up` pane after a server restart. The dev skill opens
+-- one beside each stack it starts with `devenv up -d`; it attaches to the
+-- running stack, or starts it again after a reboot. Only plain `devenv up`
+-- and `devenv up --profile X`, only under ~/pkgs/vesal. detect needs Rex
+-- 0.1.0-preview.26; older servers warn and ignore this rule.
+rex.set("resume.trust.devenv", {
+  command = { "devenv", "up" },
+  flags = { ["--profile"] = { "keep", values = 1 } },
+  dir = "~/pkgs/vesal",
+  detect = true,
+})
