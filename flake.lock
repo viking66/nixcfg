@@ -416,11 +416,11 @@
         "ps-overlay": "ps-overlay_2"
       },
       "locked": {
-        "lastModified": 1796630772,
-        "narHash": "sha256-yyh9GPCcLIo95a3B0uH7OkTbWOjEi+kUT32Sh9pDrRk=",
+        "lastModified": 1796769189,
+        "narHash": "sha256-VtE2eCoh2V7wjG6cMnHauMzbicScLQdLq2x8Vh4WJi0=",
         "owner": "viking66",
         "repo": "my-list",
-        "rev": "1a46e82a698d44a6c6d5448b9d28fa8ccfa41e15",
+        "rev": "d41bbb5010499a8d1c91a5a9275570686b2e5848",
         "type": "github"
       },
       "original": {
