@@ -20,24 +20,34 @@ let
 
   rexDefaults = {
     "Onboarding.firstRun" = "not-needed";
+    "Workspace.activePaneBorderOpacity" = 1.0;
+    "Workspace.activityGrouping" = "priority";
     "Workspace.cursorShader" = "frozen";
     "Workspace.cursorShadersEnabled" = true;
     "Workspace.darkThemeID" = "custom-B297F63A-21DC-4B6B-82C1-A7A7127ACE5B"; # Nord
+    "Workspace.inactivePaneContentOpacity" = 0.5;
+    "Workspace.inactivePaneSurfaceOpacity" = 0.5;
     "Workspace.lightThemeID" = "merino-light";
     "Workspace.paneDensity" = "compact";
     "Workspace.paneHeaderVisibility" = "onHover";
     "Workspace.shellIconTheme" = "default";
     "Workspace.showsActivePaneBorder" = true;
+    "Workspace.showsPaneHeaders" = false;
+    "Workspace.sidebarPosition" = "left";
     "Workspace.tabIconCount" = 1;
     "Workspace.tabIconTintMode" = "off";
+    "Workspace.tabStyle" = "horizontal";
     "Workspace.terminalFontName" = "Inconsolata";
     "Workspace.terminalFontPointSize" = 11.0;
     "Workspace.terminalFontSmoothing" = true;
     "Workspace.terminalImproveTextContrast" = true;
+    "Workspace.terminalPaddingX" = 10.0;
     "Workspace.terminalSmoothScrolling" = false;
     "Workspace.toolbarBehavior" = "onHover";
+    "rex.agents.names-sessions" = false;
     # Lets rex -C <client> do client.* drive the app from scripts and the CLI.
     "rex.client.remoteControl" = true;
+    "rex.developer-mode-enabled" = true;
     "rex.server.automatic-restart-enabled" = true;
     "rex.server.tailnet-enabled" = true;
     "rex.server.version-channel" = "preview";
