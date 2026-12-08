@@ -238,6 +238,10 @@ rex.bind("cmd+i", "last_place")
 -- Command palette on prefix Enter. Shift+Cmd+P is one-handed on Dvorak.
 rex.bind(prefix .. ">enter", "client.palette.toggle")
 
+-- Full key hints panel on prefix ? (shift+/). The sequence keeps waiting, so the next
+-- key still runs its binding. Needs Mac 1.0.1-preview.1 or later.
+rex.bind(prefix .. ">shift+/", "client.key_hints.show")
+
 -- Reload this file, as prefix r did in tmux.
 rex.bind(prefix .. ">r", "client.config.reload")
 

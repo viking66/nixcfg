@@ -24,7 +24,6 @@ let
     "Workspace.cursorShadersEnabled" = true;
     "Workspace.darkThemeID" = "custom-B297F63A-21DC-4B6B-82C1-A7A7127ACE5B"; # Nord
     "Workspace.lightThemeID" = "merino-light";
-    "Workspace.inactivePaneFadeMode" = "both";
     "Workspace.paneDensity" = "compact";
     "Workspace.paneHeaderVisibility" = "onHover";
     "Workspace.shellIconTheme" = "default";
@@ -37,11 +36,11 @@ let
     "Workspace.terminalImproveTextContrast" = true;
     "Workspace.terminalSmoothScrolling" = false;
     "Workspace.toolbarBehavior" = "onHover";
-    "Workspace.usesStandardInactiveWindowPaneStyles" = true;
     # Lets rex -C <client> do client.* drive the app from scripts and the CLI.
     "rex.client.remoteControl" = true;
     "rex.server.automatic-restart-enabled" = true;
     "rex.server.tailnet-enabled" = true;
+    "rex.server.version-channel" = "preview";
   };
 in
 {
