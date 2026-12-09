@@ -149,6 +149,11 @@
       # `inputs.devenv.packages` (only vesal-jason does).
       moduleInputs = inputs // {
         devenv = { inherit (inputs.devenv) outPath packages; };
+        # my-list is private and only gordula uses it. `nix run .#switch`
+        # evaluates as root, which has no GitHub token on havoc, so forcing
+        # it there fails with a 404 whenever the pinned rev is not already
+        # in the store.
+        my-list = { inherit (inputs.my-list) outPath packages rev; };
       };
     in
     flake-parts.lib.mkFlake { inherit inputs; } {
