@@ -76,6 +76,9 @@ in
     name = "origin";
     url = "https://github.com/viking66/nixcfg.git";
     branches.main.name = "main";
+    # comin also deploys a branch named testing-<hostname> by default
+    # (switch-to-configuration test, as root). Off: only main deploys.
+    branches.testing.name = "";
     auth.access_token_path = config.sops.secrets."github/token".path;
   }];
 

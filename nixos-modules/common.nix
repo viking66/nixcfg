@@ -95,6 +95,8 @@
       name = "origin";
       url = "https://github.com/viking66/nixcfg.git";
       branches.main.name = "main";
+      # No testing-<hostname> branch: comin would deploy it as root.
+      branches.testing.name = "";
     }];
   };
 
