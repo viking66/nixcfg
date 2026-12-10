@@ -178,20 +178,28 @@ in
     atuin
     bat
     cargo
+    chawan # terminal browser: local HTML pages with pictures
     coreutils
     curl
+    d2 # diagrams from text: sequence and layered
     delta
     fd
     fontconfig
     git
+    gnuplot # charts, drawn into the pane (kittycairo)
+    graphviz # diagrams from text (dot)
     helix
     home-manager
     inconsolata
+    kitty.kitten # kitten icat: pictures in the pane (Kitty graphics)
+    mcat # Markdown, CSV and pictures rendered in the pane
     mcp-nixos-untested-store-reads
     moreutils
     inputs.qmd.packages.${pkgs.stdenv.hostPlatform.system}.default
+    presenterm # slides from Markdown
     ripgrep
     starship
+    tdf # PDF viewer
     tree
     vscode-langservers-extracted
     wget
