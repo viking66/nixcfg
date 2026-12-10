@@ -216,6 +216,7 @@ in
     yazi = {
       enable = true; # pkgs.yazi: the wrapper with pdftoppm, resvg and ffmpeg on its PATH
       enableZshIntegration = true;
+      shellWrapperName = "y"; # the new default; `y` opens yazi and cds to where you quit
       plugins.piper = pkgs.yaziPlugins.piper;
       settings = {
         mgr.ratio = [ 1 3 4 ];
