@@ -54,7 +54,10 @@ let
   };
 in
 {
-  imports = [ inputs.nix-index-database.homeModules.nix-index ];
+  imports = [
+    inputs.nix-index-database.homeModules.nix-index
+    ./yazi-pretty.nix
+  ];
 
   home = {
     username = "jason";
@@ -211,46 +214,7 @@ in
   ];
 
   programs = {
-    # File manager with previews, tuned for Rex (retina, Kitty graphics).
-    # Research: ~/.claude/wayfinder/pi-harness/findings/yazi-fit.md
-    yazi = {
-      enable = true; # pkgs.yazi: the wrapper with pdftoppm, resvg and ffmpeg on its PATH
-      enableZshIntegration = true;
-      shellWrapperName = "y"; # the new default; `y` opens yazi and cds to where you quit
-      plugins.piper = pkgs.yaziPlugins.piper;
-      settings = {
-        mgr.ratio = [ 1 3 4 ];
-        preview = {
-          # yazi never enlarges a picture and caches thumbnails at this size.
-          # The default 600 px is 55 cells on a retina pane. After changing
-          # these, run `ya cache clear`: the cache key ignores the size.
-          max_width = 3000;
-          max_height = 2000;
-          cache_dir = "${config.home.homeDirectory}/.cache/yazi-previews";
-          image_delay = 0;
-        };
-        opener = {
-          edit = [ { run = "hx %s"; block = true; desc = "helix"; for = "unix"; } ];
-          view-md = [ { run = "mcat --theme nord --md-image all -p %s1"; block = true; desc = "mcat (rendered, pager)"; for = "unix"; } ];
-          view-img = [ { run = "mcat -I %s1"; block = true; desc = "mcat viewer (+/- zoom, arrows pan, q quits)"; for = "unix"; } ];
-          view-pdf = [ { run = "tdf %s1"; block = true; desc = "tdf"; for = "unix"; } ];
-          view-csv = [ { run = "mcat --theme nord -p %s1"; block = true; desc = "mcat table (pager)"; for = "unix"; } ];
-        };
-        # Enter runs the first entry; O lists the rest.
-        open.prepend_rules = [
-          { url = "*.md"; use = [ "edit" "view-md" "reveal" ]; }
-          { url = "*.csv"; use = [ "edit" "view-csv" "reveal" ]; }
-          { url = "*.svg"; use = [ "view-img" "edit" "reveal" ]; }
-          { mime = "image/*"; use = [ "view-img" "open" "reveal" ]; }
-          { mime = "application/pdf"; use = [ "view-pdf" "open" "reveal" ]; }
-        ];
-        # Markdown and CSV previewed as mcat draws them (text only: piper shows no pictures).
-        plugin.prepend_previewers = [
-          { url = "*.md"; run = ''piper -- mcat -c -P -f --silent --theme nord --sc "''${w}x''${h}" "$1"''; }
-          { url = "*.csv"; run = ''piper -- mcat -c -P --silent --theme nord --sc "''${w}x''${h}" "$1"''; }
-        ];
-      };
-    };
+    # yazi (file manager with rendered previews) is in ./yazi-pretty.nix.
 
     nix-index.enable = true;
     nix-index-database.comma.enable = true;

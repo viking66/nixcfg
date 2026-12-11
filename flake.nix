@@ -126,15 +126,32 @@
     # resolves `build/build-log.cc` against the `build` build dir. With
     # devenv's own pinned nixpkgs, devenv.cachix.org serves the binary.
     devenv.url = "git+file:///Users/jason/pkgs/devenv?ref=mcp-lazy-cache-init";
+
+    # yazi's development version, pinned to one commit of main (2026-12-10).
+    # The 26.9.1 release in nixpkgs does not know Rex and draws previews with
+    # one Kitty placement per cell, about 1 s for a full-height picture. Main
+    # knows Rex (yazi-emulator/src/brand.rs) and takes 50 to 60 ms. Measured:
+    # ~/.claude/wayfinder/pi-harness/findings/yazi-pretty.md, Round 3.
+    # Used by home-modules/yazi-pretty.nix. To move the pin, change the commit
+    # here and re-check the previews: the plugin API on main can change.
+    # REMOVE once a yazi release with the Rex brand is in nixpkgs, and point
+    # yazi-pretty.nix back at pkgs.yazi.
+    # nixpkgs deliberately does NOT follow ours, so yazi.cachix.org serves the
+    # binary and nothing compiles.
+    yazi.url = "github:sxyazi/yazi/e035fecf917d3b9d4b6a7d0c5c26dd77ceb66ede";
   };
 
   # Lets the first `nix run .#switch` substitute devenv, before the system
   # nix.conf knows about this cache. accept-flake-config is on in
   # darwin-modules/common.nix, and root and jason are both trusted.
   nixConfig = {
-    extra-substituters = [ "https://devenv.cachix.org" ];
+    extra-substituters = [
+      "https://devenv.cachix.org"
+      "https://yazi.cachix.org"
+    ];
     extra-trusted-public-keys = [
       "devenv.cachix.org-1:w1cLUi8dv3hnoSPGAuibQv+f9TZLr6cv/Hm9XgU50cw="
+      "yazi.cachix.org-1:Dcdz63NZKfvUCbDGngQDAZq6kOroIrFoyO064uvLh8k="
     ];
   };
 

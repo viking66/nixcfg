@@ -1,0 +1,13 @@
+#!/bin/bash
+# sqlite-peek DB: tables with row counts, then the schema. Read-only (-readonly, immutable URI).
+db=$1
+q() { sqlite3 -readonly "file:$db?immutable=1" "$@" 2>&1; }
+B=$'\e[1;36m' D=$'\e[2m' Y=$'\e[33m' R=$'\e[0m'
+printf '%sTables%s\n' "$B" "$R"
+q "select name from sqlite_schema where type='table' and name not like 'sqlite_%' order by name" |
+while IFS= read -r t; do
+	n=$(q "select count(*) from \"${t//\"/\"\"}\"")
+	printf '  %-28s %s%8s rows%s\n' "$t" "$Y" "$n" "$R"
+done
+printf '\n%sSchema%s\n' "$B" "$R"
+q "select sql || ';' from sqlite_schema where sql is not null order by type desc, name" | sed "s/^\(CREATE [A-Z]*\)/  $D\1$R/"

@@ -1,0 +1,30 @@
+#!/bin/bash
+# yazi-session [ARGS...]: run yazi with one temp folder for its previews, gone when yazi exits.
+# The folder is $TMPDIR/yazi-pretty.<yazi's pid> (exec keeps this script's pid for yazi). It holds
+# pretty-render's PNGs (pretty/) and yazi's own thumbnails (thumbs/, yazi.toml: cache_dir).
+# A watcher deletes it when that pid is gone. At start, folders of sessions whose pid is gone are
+# deleted too (a watcher that did not run: a crash, a reboot). Nothing is deleted by name alone.
+# YAZI_REAL: the yazi binary to run (default: the next `yazi` on PATH after this script).
+set -u
+base=${TMPDIR:-/tmp}; base=${base%/}
+for d in "$base"/yazi-pretty.*; do
+	[ -d "$d" ] && [ ! -L "$d" ] && [ -O "$d" ] || continue
+	pid=${d##*/yazi-pretty.}
+	case $pid in '' | *[!0-9]*) continue ;; esac
+	ps -p "$pid" >/dev/null 2>&1 && continue   # that yazi still runs
+	rm -rf -- "$d"
+done
+export YAZI_PRETTY_SESSION=$base/yazi-pretty.$$
+mkdir -p "$YAZI_PRETTY_SESSION/pretty" "$YAZI_PRETTY_SESSION/thumbs"
+# The watcher ignores the hangup a closed pane sends, so it outlives yazi and cleans up.
+(
+	trap '' HUP INT TERM
+	while kill -0 $$ 2>/dev/null; do sleep 1; done
+	rm -rf -- "$YAZI_PRETTY_SESSION"
+) </dev/null >/dev/null 2>&1 &
+real=${YAZI_REAL:-}
+if [ -z "$real" ]; then
+	self=$(cd "$(dirname "$0")" && pwd)/$(basename "$0")
+	real=$(type -ap yazi | while read -r p; do [ "$p" != "$self" ] && echo "$p" && break; done)
+fi
+exec "$real" "$@"

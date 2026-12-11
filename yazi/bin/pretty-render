@@ -1,0 +1,187 @@
+#!/bin/bash
+# pretty-render KIND SRC W H [PAGE] [CELL_H]: render SRC to a PNG that fits W x H pixels, print its path.
+# PAGE (md-page and video, from 0): exit 3 when there is no such page.
+# CELL_H: the terminal cell height in pixels; page text is sized to match the terminal's text.
+# KIND: dot | d2 | mermaid | md-mermaid | gnuplot | gpdata | md-page | video
+#
+# No persistent cache. Renders go to the yazi session folder $YAZI_PRETTY_SESSION (set by
+# yazi-session, which deletes it when yazi exits). Without it: $TMPDIR/yazi-pretty.<parent pid>,
+# which the next yazi-session start deletes once that pid is gone. Within a session a second
+# visit or a page turn reuses the file (key: sha256 of kind, size, this script, the filter, the file).
+set -uo pipefail
+kind=$1 src=$2 W=$3 H=$4 page=${5:-0} CH=${6:-23}
+BG='#2e3440' FG='#d8dee9'
+NORD_LT="set linetype 1 lc rgb '#88c0d0' lw 3 pt 7; set linetype 2 lc rgb '#ebcb8b' lw 3 pt 7; set linetype 3 lc rgb '#a3be8c' lw 3 pt 7; set linetype 4 lc rgb '#b48ead' lw 3 pt 7; set linetype 5 lc rgb '#d08770' lw 3 pt 7; set linetype cycle 5"
+: "${YAZI_PRETTY_SESSION:=${TMPDIR:-/tmp}/yazi-pretty.$PPID}"
+export YAZI_PRETTY_SESSION
+cache=${YAZI_PRETTY_SESSION%/}/pretty
+mkdir -p "$cache"
+here=$(dirname "$0")
+key=$( { printf '%s|%s|%s|%s|' "$kind" "$W" "$H" "$CH"; cat "$0" "$here/md-page.lua" "$src"; } | shasum -a 256 | cut -c1-40)
+out=$cache/$key.png
+case $kind in md-page|video) out=$cache/$key-p$((page + 1)).png ;; esac
+[ -s "$out" ] && { echo "$out"; exit 0; }
+# md-page renders every page at once; a page past the end has no file.
+[ "$kind" = md-page ] && [ -e "$cache/$key-p1.png" ] && exit 3
+
+tmp=$(mktemp -d "$cache/tmp.XXXXXX"); trap 'rm -rf "$tmp"' EXIT
+# Tools' own temp files (gvpr, typst, pandoc) land in the session folder too.
+export TMPDIR=$tmp
+die() { echo "pretty-render: $*" >&2; exit 1; }
+png_size() { file -b "$1" | sed -n 's/.*, \([0-9]*\) x \([0-9]*\),.*/\1 \2/p'; }
+# Scale that fits w x h into W x H, never more than 3x the natural size.
+fit() { awk -v W="$W" -v H="$H" -v w="$1" -v h="$2" 'BEGIN{x=W/w; y=H/h; s=(x<y)?x:y; if (s>3) s=3; printf "%.4f", s}'; }
+
+# Fit an SVG into W x H.
+fit_svg() { # in.svg
+	local nat w h
+	nat=$(rsvg-convert "$1" -f png -o "$tmp/nat.png" 2>&1) || die "rsvg-convert: $nat"
+	read -r w h < <(png_size "$tmp/nat.png")
+	rsvg-convert -z "$(fit "$w" "$h")" -b "$BG" -f png -o "$tmp/o.png" "$1" || die "rsvg-convert failed"
+}
+
+# Charts (gnuplot): no taller than 3/4 of the width, or a tall column stretches the plot.
+CHART_H=$(( H < W * 3 / 4 ? H : W * 3 / 4 ))
+case $kind in
+dot)
+	# Dark defaults; any colour the author set in the file wins over -G/-N/-E.
+	gv() { local fmt=${3:-svg}; dot -T"$fmt" ${4:+-Gdpi="$4"} -Gbgcolor="$BG" -Gcolor="$FG" -Gfontcolor="$FG" -Gfontname=Helvetica \
+		-Ncolor="$FG" -Nfontcolor="$FG" -Nfontname=Helvetica -Ecolor="$FG" -Efontcolor="$FG" -Efontname=Helvetica \
+		-o "$2" "$1" 2>"$tmp/err" || die "dot: $(head -c 300 "$tmp/err")"; }
+	dims() { sed -n 's/.*<svg width="\([0-9.]*\)pt" height="\([0-9.]*\)pt".*/\1 \2/p' "$1" | head -1; }
+	gv "$src" "$tmp/d.svg"
+	g=$src
+	# A left-to-right graph in a tall column: lay it out top to bottom too, and keep that one
+	# if it can be drawn at least 1.5x larger. -Grankdir cannot do it (the file's rankdir wins),
+	# so gvpr rewrites the root graph's attribute. Edge labels of a back-and-forth pair sit side by
+	# side in TB and touch at the default nodesep (0.25 in): the flip sets nodesep to 1 in at least.
+	if grep -Eiq 'rankdir[[:space:]]*=[[:space:]]*"?(LR|RL)' "$src" && [ "$H" -gt "$W" ]; then
+		if gvpr -c 'BEG_G{$G.rankdir="TB"; if ($G.nodesep == "" || (double)$G.nodesep < 1.0) $G.nodesep="1.0"}' "$src" > "$tmp/tb.dot" 2>/dev/null; then
+			gv "$tmp/tb.dot" "$tmp/tb.svg"
+			read -r w1 h1 < <(dims "$tmp/d.svg"); read -r w2 h2 < <(dims "$tmp/tb.svg")
+			if [ -n "${w1:-}" ] && [ -n "${w2:-}" ] && awk -v a="$(fit "$w1" "$h1")" -v b="$(fit "$w2" "$h2")" 'BEGIN{exit !(b >= 1.5*a)}'; then
+				mv "$tmp/tb.svg" "$tmp/d.svg"; g=$tmp/tb.dot
+			fi
+		fi
+	fi
+	# Rasterise with dot itself (cairo), not rsvg: dot measured the labels with the same fonts, so
+	# labels do not run into each other (rsvg's substitute font is wider). 96 dpi is the natural size.
+	read -r w h < <(dims "$tmp/d.svg")
+	[ -n "${w:-}" ] || die "dot: no size in SVG"
+	dpi=$(awk -v s="$(fit "$(awk -v w="$w" 'BEGIN{print w*96/72}')" "$(awk -v h="$h" 'BEGIN{print h*96/72}')")" 'BEGIN{printf "%.1f", 96*s}')
+	gv "$g" "$tmp/o.png" png "$dpi" ;;
+d2)
+	# d2's PNG export drives a headless browser, so render SVG and rasterise it.
+	(cd "$(dirname "$src")" && d2 --theme 200 --pad 40 "$src" "$tmp/d.svg") >"$tmp/err" 2>&1 \
+		|| die "d2: $(grep -m3 -i err "$tmp/err")"
+	# A file with layers, scenarios or steps compiles to a folder of boards: show the root board.
+	[ -f "$tmp/d.svg" ] || cp "$tmp/d/index.svg" "$tmp/d.svg" 2>/dev/null || die "d2 wrote no SVG"
+	fit_svg "$tmp/d.svg" ;;
+mermaid|md-mermaid)
+	if [ "$kind" = md-mermaid ]; then
+		awk '/^```mermaid/{f=1;next} /^```/{if(f)exit} f' "$src" > "$tmp/d.mmd"
+	else cp "$src" "$tmp/d.mmd"; fi
+	[ -s "$tmp/d.mmd" ] || die "no Mermaid in $src"
+	# Author fills without a text colour were drawn for a light page: keep them light (findings/mermaid-svg.md).
+	th=dark bg=$BG
+	if grep -Ei '^[[:space:]]*(style|classDef)[[:space:]].*fill:' "$tmp/d.mmd" | grep -viq 'color:'; then th=default bg='#ffffff'; fi
+	echo "{\"theme\":\"$th\"}" > "$tmp/c.json"
+	merman-cli render -q -c "$tmp/c.json" -b "$bg" -f png -s 1 -o "$tmp/1.png" "$tmp/d.mmd" 2>"$tmp/err" \
+		|| die "merman-cli: $(head -c 300 "$tmp/err")"
+	read -r w h < <(png_size "$tmp/1.png")
+	merman-cli render -q -c "$tmp/c.json" -b "$bg" -f png -s "$(fit "$w" "$h")" --raster-max-width 16384 \
+		--raster-max-height 16384 --raster-max-pixels 268435456 -o "$tmp/o.png" "$tmp/d.mmd" 2>"$tmp/err" \
+		|| die "merman-cli: $(head -c 300 "$tmp/err")" ;;
+gnuplot)
+	# Off in yazi.toml (gap G104): a gnuplot script can run commands. Kept for the sandbox trial only.
+	if grep -Eq '(^|[^[:alnum:]_])(system|shell|load|call|cd|save)([^[:alnum:]_]|$)|^[[:space:]]*!|`|<[[:space:]]*"|\|[[:space:]]*"' "$src" \
+		|| grep -Eq "plot[^#]*['\"]<" "$src"; then
+		die "refused: script can run shell commands (system, !, backticks, load, pipes)"
+	fi
+	{
+		echo "set terminal pngcairo size $W,$CHART_H background '$BG' font 'Helvetica,$(( CHART_H / 50 > 10 ? CHART_H / 50 : 10 ))'"
+		echo "set output '$tmp/o.png'"
+		echo "set border lc rgb '$FG'; set key textcolor rgb '$FG'; set tics textcolor rgb '$FG'"
+		echo "set xlabel textcolor rgb '$FG'; set ylabel textcolor rgb '$FG'; set title textcolor rgb '$FG'"
+		echo "$NORD_LT"
+		grep -Ev '^[[:space:]]*(set[[:space:]]+(term|terminal|output|out|o)([[:space:]]|$)|pause|reread)' "$src"
+	} > "$tmp/p.gp"
+	(cd "$(dirname "$src")" && gnuplot "$tmp/p.gp") 2>"$tmp/err" || die "gnuplot: $(head -c 300 "$tmp/err")" ;;
+gpdata)
+	# A whitespace data file: column 1 is x, each further numeric column a line.
+	n=$(awk '!/^[[:space:]]*(#|$)/{print NF; exit}' "$src")
+	[ -n "$n" ] || die "no data rows"
+	{
+		echo "set terminal pngcairo size $W,$CHART_H background '$BG' font 'Helvetica,$(( CHART_H / 50 > 10 ? CHART_H / 50 : 10 ))'"
+		echo "set output '$tmp/o.png'"
+		echo "set border lc rgb '$FG'; set key textcolor rgb '$FG'; set tics textcolor rgb '$FG'; set grid lc rgb '#4c566a'"
+		echo "set datafile commentschars '#'"
+		echo "$NORD_LT"
+		if [ "$n" -le 1 ]; then echo "plot '$src' using 1 with lines lw 2 title columnhead"
+		else
+			printf "plot "
+			for ((c=2; c<=n; c++)); do printf "'%s' using 1:%d with linespoints lw 2 title '%s'%s" "$src" "$c" "col $c" "$([ $c -lt $n ] && echo ', ')"; done
+			echo
+		fi
+	} > "$tmp/p.gp"
+	gnuplot "$tmp/p.gp" 2>"$tmp/err" || die "gnuplot: $(head -c 300 "$tmp/err")" ;;
+md-page)
+	# Markdown page with its pictures: pandoc to Typst, Typst to PNG (no browser).
+	# Body text is 11 pt. Pick the ppi that draws 11 pt at one cell height (23 px on Jason's
+	# 23 px cells): Helvetica's letters then match the terminal's monospace letters in height
+	# (0.8 of a cell gave visibly smaller text, round 2). The page is exactly W x H pixels.
+	fpx=$CH; ppi=$(( fpx * 72 / 11 ))
+	pw=$(awk -v W="$W" -v p="$ppi" 'BEGIN{printf "%.2f", W*72/p}')
+	ph=$(awk -v H="$H" -v p="$ppi" 'BEGIN{printf "%.2f", H*72/p}')
+	d=$(cd "$(dirname "$src")" && pwd)
+	# Mermaid diagrams are drawn at the page's text width in pixels (margins 0.3 in each side).
+	MDPAGE_DIR=$d MDPAGE_W=$(( W - 6 * ppi / 10 )) pandoc -f gfm+yaml_metadata_block -t typst --standalone \
+		--lua-filter "$here/md-page.lua" -V mainfont=Helvetica -o "$tmp/p.typ" "$src" 2>"$tmp/err" \
+		|| die "pandoc: $(head -c 300 "$tmp/err")"
+	# These edit pandoc 3.7's Typst template (conf: paper, margin); a later pandoc may need them redone.
+	sed -e "s/paper: paper,/width: ${pw}pt, height: ${ph}pt, fill: rgb(\"$BG\"),/" \
+		-e 's/margin: (x: 1.25in, y: 1.25in)/margin: (x: 0.3in, y: 0.3in)/' \
+		-e 's/pagenumbering: "1",/pagenumbering: none,/' "$tmp/p.typ" > "$tmp/q.typ"
+	grep -q "width: ${pw}pt" "$tmp/q.typ" || die "pandoc's Typst template changed: page size not set"
+	{
+		echo "#set text(fill: rgb(\"$FG\"))"
+		echo '#show link: set text(fill: rgb("#88c0d0"))'
+		echo '#show raw: set text(fill: rgb("#a3be8c"))'
+		echo '#set table(stroke: rgb("#4c566a"))'
+		echo '#set table.hline(stroke: rgb("#4c566a"))'
+		cat "$tmp/q.typ"
+	} > "$tmp/p.typ"
+	typst compile --root / --format png --ppi "$ppi" "$tmp/p.typ" "$tmp/p{p}.png" 2>"$tmp/err" \
+		|| die "typst: $(head -c 300 "$tmp/err")"
+	for f in "$tmp"/p[0-9]*.png; do n=${f##*/p}; mv "$f" "$cache/$key-p$((10#${n%.png})).png"; done
+	[ -s "$out" ] || exit 3
+	echo "$out"; exit 0 ;;
+video)
+	# Video or GIF: one frame, fitted to the area (enlarged up to 3x). Page 0 is at 10% of the
+	# duration, each page 10% later, to 90%. A frame of one flat colour (the blank page at the
+	# start of a browser recording) is skipped for the next 10% step.
+	dur=$(ffprobe -v quiet -show_entries format=duration -of default=nw=1:nk=1 "$src")
+	case $dur in ''|N/A) die "no duration (ffprobe)" ;; esac
+	IFS=x read -r vw vh < <(ffprobe -v quiet -select_streams v:0 -show_entries stream=width,height -of csv=p=0:s=x "$src")
+	[ -n "${vw:-}" ] || die "no video stream (ffprobe)"
+	ow=$(awk -v w="$vw" -v s="$(fit "$vw" "$vh")" 'BEGIN{printf "%d", int(w*s/2)*2}')
+	for ((pct = 10 + 10 * page; pct <= 90; pct += 10)); do
+		t=$(awk -v d="$dur" -v p="$pct" 'BEGIN{printf "%.3f", d*p/100}')
+		rm -f "$tmp/st"
+		ffmpeg -v error -nostdin -ss "$t" -i "$src" -an -sn -dn -frames:v 1 \
+			-vf "scale=$ow:-2:flags=lanczos,signalstats,metadata=print:file=$tmp/st" \
+			-y "$tmp/o.png" 2>"$tmp/err" || die "ffmpeg: $(head -c 300 "$tmp/err")"
+		[ -s "$tmp/o.png" ] || continue
+		mx=$(sed -n 's/.*signalstats.YMAX=\([0-9]*\).*/\1/p' "$tmp/st" | head -1)
+		mn=$(sed -n 's/.*signalstats.YMIN=\([0-9]*\).*/\1/p' "$tmp/st" | head -1)
+		# Flat: brightness range under 8 of 255 (white page, black screen).
+		[ $(( ${mx:-255} - ${mn:-0} )) -ge 8 ] && break
+		[ -e "$tmp/flat.png" ] || mv "$tmp/o.png" "$tmp/flat.png"
+		rm -f "$tmp/o.png"
+	done
+	# Every frame flat: page 0 shows the first one anyway; a later page does not exist.
+	[ -s "$tmp/o.png" ] || { [ "$page" = 0 ] && [ -s "$tmp/flat.png" ] && mv "$tmp/flat.png" "$tmp/o.png"; } || exit 3 ;;
+*) die "unknown kind $kind" ;;
+esac
+[ -s "$tmp/o.png" ] || die "no output"
+mv "$tmp/o.png" "$out" && echo "$out"
